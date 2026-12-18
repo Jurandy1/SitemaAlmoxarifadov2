@@ -621,14 +621,14 @@ function displayUnit(unidade, tipoUnidade = ''){
   const units=getUnidades()||[];
   const norm=s=>rmAcc(String(s||'')).toLowerCase().trim().replace(/\s+/g,' ');
   const target=norm(unidade);
-  const tipoAlvo=String(tipoUnidade||'').toUpperCase().trim();
+  let tipoAlvo=String(tipoUnidade||'').toUpperCase().trim();
+  if(tipoAlvo==='SEMCAS')tipoAlvo='SEDE';
   const u=units.find(x=>
     norm(x?.nome||x?.unidadeNome||'')===target &&
-    (!tipoAlvo || String(x?.tipoUnidade||x?.tipo||'').toUpperCase().trim()===tipoAlvo)
+    (!tipoAlvo || unitTipoOf(x)===tipoAlvo)
   );
-  if(u?.tipo){
-    let tipo=String(u.tipo).toUpperCase().trim();
-    if(tipo==='SEMCAS')tipo='SEDE';
+  let tipo=tipoAlvo || unitTipoOf(u);
+  if(tipo){
     const uUp=rmAcc(unidade).toUpperCase();
     if(!uUp.startsWith(tipo))return tipo+' '+unidade;
   }
@@ -1274,9 +1274,14 @@ async function handleFile(e){
       ? `<span style="font-size:10px;color:#64748b;margin-left:6px">(detectado: ${esc(detectSrc)})</span>`
       : '';
     const matchedUnit = resolveRegisteredUnit(rawFromSheet);
+    const hintTipo = hintTipoFromText(rawFromSheet) || hintTipoFromText(file?.name || '') || hintTipoFromText(tmpParsed.fileName || '');
+    const matchedRecord = matchedUnit
+      ? resolveSelectedUnitRecord(unitSelectValue(matchedUnit, hintTipo)) || resolveSelectedUnitRecord(matchedUnit)
+      : null;
+    const matchedTipo = unitTipoOf(matchedRecord) || hintTipo || '';
     const isUnknown = !matchedUnit;
     const unitDisplayTag = matchedUnit
-      ? `<b style="color:#166534">Sugestão: ${esc(matchedUnit)}</b> <span style="font-size:11px;color:var(--muted)">— confirme ou escolha abaixo</span>${srcTag}`
+      ? `<b style="color:#166534">Sugestão: ${esc(matchedTipo ? `${matchedUnit} — ${matchedTipo}` : matchedUnit)}</b> <span style="font-size:11px;color:var(--muted)">— confirme ou escolha abaixo</span>${srcTag}`
       : `<span style="color:#92400e">Na planilha: <b>${esc(rawFromSheet || '—')}</b>${srcTag} · <b>escolha a unidade correta abaixo</b></span>`;
     el.innerHTML='<div class="rq-detect-l1"><span>'+unitDisplayTag+'</span><span class="rq-detect-tags">'+fmtTag+multiTag+'</span></div>'
       +'<div class="rq-detect-l2"><span class="rq-detect-lbl">Tipo identificado:</span> '+tiposPills(tmpParsed.tipos)
@@ -1284,13 +1289,27 @@ async function handleFile(e){
     uSel.selectedIndex = 0;
     let found = false;
     if (matchedUnit) {
-    for (let i = 0; i < uSel.options.length; i++) {
-        const ov = uSel.options[i].value;
-        if (ov === matchedUnit || resolveSelectedUnit(ov) === matchedUnit) {
+      const preferred = unitSelectValue(matchedUnit, matchedTipo);
+      // 1) valor exato nome|TIPO  2) mesmo nome+tipo  3) só o nome (unidade única)
+      const tryMatch = (pred) => {
+        for (let i = 0; i < uSel.options.length; i++) {
+          const ov = uSel.options[i].value;
+          if (!ov || !pred(ov)) continue;
           uSel.selectedIndex = i;
           found = true;
-          break;
+          return true;
         }
+        return false;
+      };
+      if (preferred && tryMatch((ov) => ov === preferred)) {
+        /* ok */
+      } else if (matchedTipo && tryMatch((ov) => {
+        const p = parseUnitSelectValue(ov);
+        return resolveSelectedUnit(ov) === matchedUnit && (p.tipo || '') === matchedTipo;
+      })) {
+        /* ok */
+      } else {
+        tryMatch((ov) => ov === matchedUnit || resolveSelectedUnit(ov) === matchedUnit);
       }
     }
     const needsPick = !found || !isRegisteredUnit(uSel.value);
@@ -1699,7 +1718,7 @@ function buildPreviewReqObject() {
   
   return {
     id: 'preview_temp', unidade, unidadeId: unidadeRegistro.id || '',
-    tipoUnidade: unidadeRegistro.tipoUnidade || unidadeRegistro.tipo || '',
+    tipoUnidade: unitTipoOf(unidadeRegistro),
     tipos: tmpParsed.tipos, formato: tmpParsed.formato,
     resp: document.getElementById('rR').value||'Admin',
     obs: document.getElementById('rO').value, dt: dtReq,
@@ -2589,7 +2608,11 @@ async function registrar(){
   // ─── POPUP DE CONFIRMAÇÃO DE UNIDADE ───
   const confirmRecord = resolveSelectedUnitRecord(finalUnit);
   const confirmName = getRegisteredUnitName(confirmRecord);
-  const confirmType = String(confirmRecord?.tipoUnidade || confirmRecord?.tipo || '').toUpperCase();
+  const confirmType = unitTipoOf(confirmRecord);
+  if (!confirmRecord || !confirmName) {
+    toast('Não foi possível identificar a unidade/tipo. Selecione novamente na lista (ex.: Creas Coroadinho — CREAS).', 'red');
+    return;
+  }
   const continueWithUnit = await showUnitConfirmDialog(confirmType ? `${confirmName} — ${confirmType}` : confirmName, { esc });
   if (!continueWithUnit) return; // usuário clicou "Não / Corrigir"
 
@@ -2636,7 +2659,7 @@ async function doRegistrar(finalUnit){
     dtReq.setFullYear(yy, mm - 1, dd);
   }
   const req={id:nextId++,unidade,unidadeId:unidadeRegistro.id || '',
-    tipoUnidade:unidadeRegistro.tipoUnidade || unidadeRegistro.tipo || '',
+    tipoUnidade:unitTipoOf(unidadeRegistro),
     tipos:tmpParsed.tipos,formato:tmpParsed.formato,
     resp:document.getElementById('rR').value||'Admin',
     obs:document.getElementById('rO').value,dt:dtReq,
@@ -4642,11 +4665,37 @@ function getRegisteredUnitName(u) {
   return String(u?.nome || u?.unidadeNome || '').trim();
 }
 
+function unitTipoOf(u) {
+  let t = String(u?.tipoUnidade || u?.tipo || '').toUpperCase().trim();
+  if (t === 'SEMCAS') t = 'SEDE';
+  return t;
+}
+
+function hintTipoFromText(raw) {
+  // Aceita espaço, hífen e _ (ex.: CREAS_COROADINHO no nome do arquivo)
+  const s = String(raw || '');
+  const token = (t) => new RegExp(`(^|[^A-Za-z])${t}([^A-Za-z]|$)`, 'i').test(s);
+  if (token('CREAS')) return 'CREAS';
+  if (token('CRAS')) return 'CRAS';
+  if (token('CT') || /CONSELHO\s*TUTELAR/i.test(s)) return 'CT';
+  if (token('SEDE') || token('SEMCAS')) return 'SEDE';
+  if (token('POP') || /CENTRO\s*POP/i.test(s)) return 'POP';
+  if (token('ABRIGO')) return 'ABRIGO';
+  return null;
+}
+
 function parseUnitSelectValue(raw) {
   const s = String(raw || '').trim();
   const m = s.match(/^(.+)\|(CREAS|CRAS|CT|SEDE|POP|ABRIGO|OUTROS)$/i);
   if (!m) return { nome: s, tipo: null };
   return { nome: m[1].trim(), tipo: m[2].toUpperCase() };
+}
+
+function unitSelectValue(nome, tipo) {
+  const n = String(nome || '').trim();
+  if (!n) return '';
+  const t = String(tipo || '').toUpperCase().trim();
+  return t ? `${n}|${t}` : n;
 }
 
 function resolveSelectedUnit(selectValue) {
@@ -4657,19 +4706,33 @@ function resolveSelectedUnitRecord(selectValue) {
   const { nome, tipo } = parseUnitSelectValue(selectValue);
   if (!nome) return null;
   const list = getRegisteredUnitsList();
+  const sameName = list.filter((u) =>
+    registeredUnitKey(getRegisteredUnitName(u)) === registeredUnitKey(nome)
+  );
   if (tipo) {
-    const hit = list.find((u) =>
-      registeredUnitKey(getRegisteredUnitName(u)) === registeredUnitKey(nome) &&
-      String(u.tipo || '').toUpperCase() === tipo
-    );
-    if (hit) return hit;
+    // Nunca cair no homônimo de outro tipo (ex.: Creas Coroadinho CREAS vs SEDE)
+    return sameName.find((u) => unitTipoOf(u) === tipo) || null;
   }
-  // Escolha manual na lista: nome cadastrado exato, sem alias/fuzzy
-  const exact = list.find((u) => registeredUnitKey(getRegisteredUnitName(u)) === registeredUnitKey(nome));
-  if (exact) return exact;
+  if (sameName.length === 1) return sameName[0];
+  if (sameName.length > 1) {
+    const hint = hintTipoFromText(nome);
+    if (hint) {
+      const picked = sameName.find((u) => unitTipoOf(u) === hint);
+      if (picked) return picked;
+    }
+    return null;
+  }
   const resolvedName = resolveRegisteredUnit(nome);
   if (!resolvedName) return null;
-  return list.find((u) => registeredUnitKey(getRegisteredUnitName(u)) === registeredUnitKey(resolvedName)) || null;
+  const resolved = list.filter((u) =>
+    registeredUnitKey(getRegisteredUnitName(u)) === registeredUnitKey(resolvedName)
+  );
+  if (resolved.length === 1) return resolved[0];
+  if (resolved.length > 1) {
+    const hint = hintTipoFromText(nome) || hintTipoFromText(resolvedName);
+    if (hint) return resolved.find((u) => unitTipoOf(u) === hint) || null;
+  }
+  return null;
 }
 
 function registeredUnitKey(name) {
@@ -4682,9 +4745,16 @@ function isRegisteredUnit(name) {
   if (!k) return false;
   const list = getRegisteredUnitsList();
   if (tipo) {
-    return list.some((u) => registeredUnitKey(getRegisteredUnitName(u)) === k && String(u.tipo || '').toUpperCase() === tipo);
+    return list.some((u) => registeredUnitKey(getRegisteredUnitName(u)) === k && unitTipoOf(u) === tipo);
   }
-  return list.some((u) => registeredUnitKey(getRegisteredUnitName(u)) === k);
+  // Nome homônimo sem |TIPO: só vale se existir exatamente uma no cadastro
+  const same = list.filter((u) => registeredUnitKey(getRegisteredUnitName(u)) === k);
+  if (same.length === 1) return true;
+  if (same.length > 1) {
+    const hint = hintTipoFromText(nome);
+    return !!(hint && same.some((u) => unitTipoOf(u) === hint));
+  }
+  return false;
 }
 
 /** Retorna o nome oficial cadastrado ou null — nunca inventa unidade nova. */
@@ -4745,12 +4815,9 @@ function resolveRegisteredUnit(raw) {
 
   if (exactList.length === 1) return getRegisteredUnitName(exactList[0]);
   if (exactList.length > 1) {
-    const hintTipo = /\bCREAS\b/i.test(s) ? 'CREAS'
-      : /\bCRAS\b/i.test(s) ? 'CRAS'
-      : /\bCT\b/i.test(s) ? 'CT'
-      : null;
+    const hintTipo = hintTipoFromText(s);
     if (hintTipo) {
-      const picked = exactList.find((u) => String(u.tipo || '').toUpperCase() === hintTipo);
+      const picked = exactList.find((u) => unitTipoOf(u) === hintTipo);
       if (picked) return getRegisteredUnitName(picked);
     }
     return null;
@@ -7490,10 +7557,10 @@ function classifyUnit(name) {
     const matches = units.filter(x => norm(x?.nome || x?.unidadeNome || '') === target);
     // Nome repetido no cadastro (ex.: "Creas Coroadinho" como CREAS e como SEDE):
     // vale o cadastro cujo tipo bate com o que o próprio nome indica
-    const hintTipo = /^creas\b/.test(target) ? 'creas' : /^cras\b/.test(target) ? 'cras' : /^ct\b/.test(target) ? 'ct' : null;
-    const u = (hintTipo && matches.find(x => String(x?.tipo || '').toLowerCase().trim() === hintTipo)) || matches[0];
-    if (u?.tipo) {
-      let t = String(u.tipo).toLowerCase().trim();
+    const hintTipo = hintTipoFromText(name);
+    const u = (hintTipo && matches.find(x => unitTipoOf(x) === hintTipo)) || (matches.length === 1 ? matches[0] : null);
+    if (u && unitTipoOf(u)) {
+      let t = unitTipoOf(u).toLowerCase();
       if (t === 'semcas') t = 'sede';
       const byId = UNIT_TYPES.find(x => x.id === t);
       if (byId) return byId;
@@ -9146,7 +9213,6 @@ function buildUnitQuickPick(rawUnitName, maxSugs = 8) {
   const sugs = _suggestUnits(rawUnitName || "", maxSugs);
   if (!sugs.length) return "";
 
-  const unidades = getUnidades() || [];
   const TYPE_COLOR = {
     SEDE: "#6366f1", CT: "#06b6d4", CRAS: "#3b82f6", CREAS: "#8b5cf6",
     POP: "#14b8a6", ABRIGO: "#ef4444", OUTROS: "#64748b",
@@ -9156,27 +9222,21 @@ function buildUnitQuickPick(rawUnitName, maxSugs = 8) {
     POP: "", ABRIGO: "", OUTROS: "",
   };
 
-  const getInfo = (nome) => {
-    const u = unidades.find((x) =>
-      String(x?.nome || "").toLowerCase() === String(nome || "").toLowerCase()
-    );
-    let tipo = String(u?.tipoUnidade || u?.tipo || "OUTROS").toUpperCase();
-    if (tipo === "SEMCAS") tipo = "SEDE";
-    return { icon: TYPE_ICON[tipo] || "", color: TYPE_COLOR[tipo] || "#64748b" };
-  };
-
-  const chips = sugs.map((n) => {
-    const { icon, color } = getInfo(n);
-    const safeName = esc(n).replace(/'/g, "\\'");
+  const chips = sugs.map((s) => {
+    const tipo = s.tipo || "OUTROS";
+    const icon = TYPE_ICON[tipo] || "";
+    const color = TYPE_COLOR[tipo] || "#64748b";
+    const label = s.dup ? `${s.name} — ${tipo}` : s.name;
+    const safeValue = esc(s.value).replace(/'/g, "\\'");
     return `<button type="button"
-      onclick="pickSuggestedUnit('${safeName}')"
+      onclick="pickSuggestedUnit('${safeValue}')"
       style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
              border:0.5px solid ${color}40;background:${color}10;color:var(--color-text-primary, #0f172a);
              border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;
              font-family:inherit;white-space:nowrap;transition:.15s"
       onmouseover="this.style.background='${color}25';this.style.borderColor='${color}80'"
       onmouseout="this.style.background='${color}10';this.style.borderColor='${color}40'"
-    >${icon} ${esc(n)}</button>`;
+    >${icon} ${esc(label)}</button>`;
   }).join("");
 
   const titleTxt = rawUnitName
@@ -9242,8 +9302,10 @@ function populateUnidadesSelect() {
     return;
   }
 
+  // Conta homônimos no cadastro completo (não só no filtro), senão
+  // "Creas Coroadinho" perde o |TIPO e cai no SEDE/CREAS errado.
   const nameTotals = new Map();
-  for (const u of unidades) {
+  for (const u of getRegisteredUnitsList()) {
     const nome = String(u?.nome || u?.unidadeNome || "").trim();
     if (!nome) continue;
     nameTotals.set(nome, (nameTotals.get(nome) || 0) + 1);
@@ -9255,8 +9317,7 @@ function populateUnidadesSelect() {
   for (const u of unidades) {
     const nome = String(u?.nome || u?.unidadeNome || "").trim();
     if (!nome) continue;
-    let tipo = String(u?.tipoUnidade || u?.tipo || "OUTROS").trim().toUpperCase();
-    if (tipo === "SEMCAS") tipo = "SEDE";
+    let tipo = unitTipoOf(u) || "OUTROS";
     const grupo = String(u?.grupoLotacao || "").trim();
     const groupKey = hasGrupo && grupo ? grupo : tipo;
     if (!groups.has(groupKey)) groups.set(groupKey, []);
@@ -9288,7 +9349,8 @@ function populateUnidadesSelect() {
     og.label = `${icon} ${groupKey} (${arr.length})`;
     for (const { nome, sigla, tipo, dup } of arr) {
       const opt = document.createElement("option");
-      opt.value = dup ? `${nome}|${tipo}` : nome;
+      // Sempre grava nome|TIPO quando há homônimo no cadastro
+      opt.value = dup ? unitSelectValue(nome, tipo) : nome;
       const tipoHint = hasGrupo && tipo ? ` · ${tipo}` : "";
       if (sigla) opt.textContent = dup ? `${nome} — ${tipo}  [${sigla}]` : `${nome}  [${sigla}]${tipoHint}`;
       else opt.textContent = dup ? `${nome} — ${tipo}` : `${nome}${tipoHint}`;
@@ -9435,21 +9497,29 @@ function _unitKey(v) {
 }
 
 function _suggestUnits(raw, limit = 5) {
-  const units = (getUnidades() || []).filter((u) => (u?.atendeMateriais ?? true) === true);
+  const units = getRegisteredUnitsList();
   const rawNorm = _unitKey(raw).replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   if (!rawNorm) return [];
+  const hintTipo = hintTipoFromText(raw);
   const stop = new Set(["DE", "DA", "DO", "DAS", "DOS", "E", "EM", "NA", "NO", "NAS", "NOS", "A", "O"]);
   const rawTokens = rawNorm.split(" ").filter((t) => t.length >= 2 && !stop.has(t));
   const rawSet = new Set(rawTokens);
+  const nameTotals = new Map();
+  for (const u of units) {
+    const nome = getRegisteredUnitName(u);
+    if (!nome) continue;
+    nameTotals.set(nome, (nameTotals.get(nome) || 0) + 1);
+  }
 
   const scoreUnit = (u) => {
-    const name = String(u?.nome || u?.unidadeNome || "").trim();
+    const name = getRegisteredUnitName(u);
+    const tipo = unitTipoOf(u) || "OUTROS";
     const sigla = String(u?.sigla || "").trim();
     const hay0 = _unitKey(`${name} ${sigla}`).replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-    if (!hay0) return { score: 0, name };
-    if (hay0 === rawNorm) return { score: 100, name };
+    if (!hay0 || !name) return { score: 0, name, tipo, value: "" };
     let score = 0;
-    if (rawNorm.startsWith(hay0) && hay0.length < rawNorm.length) score += 55;
+    if (hay0 === rawNorm) score = 100;
+    else if (rawNorm.startsWith(hay0) && hay0.length < rawNorm.length) score += 55;
     else if (hay0.startsWith(rawNorm) && hay0.length > rawNorm.length) score += 25;
     else if (hay0.includes(rawNorm) || rawNorm.includes(hay0)) score += 40;
     const tokens = hay0.split(" ").filter((t) => t.length >= 2 && !stop.has(t));
@@ -9457,25 +9527,46 @@ function _suggestUnits(raw, limit = 5) {
     tokens.forEach((t) => { if (rawSet.has(t)) hit++; });
     if (rawSet.size) score += Math.round((hit / Math.max(rawSet.size, 1)) * 35);
     if (rawTokens.length && tokens.length && rawTokens[0] === tokens[0]) score += 10;
+    if (hintTipo && tipo === hintTipo) score += 40;
+    else if (hintTipo && tipo !== hintTipo) score -= 25;
     if (score < 0) score = 0;
-    return { score, name };
+    const dup = (nameTotals.get(name) || 0) > 1;
+    const value = dup ? unitSelectValue(name, tipo) : name;
+    return { score, name, tipo, value, dup };
   };
 
   return units
     .map(scoreUnit)
-    .filter((x) => x.score > 0 && x.name)
-    .sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR"))
-    .slice(0, limit)
-    .map((x) => x.name);
+    .filter((x) => x.score > 0 && x.value)
+    .sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.name.localeCompare(b.name, "pt-BR") || a.tipo.localeCompare(b.tipo))
+    .slice(0, limit);
 }
 
-function pickSuggestedUnit(unitName) {
+function pickSuggestedUnit(unitValue) {
   const sel = document.getElementById("rU");
   if (!sel) return;
-  sel.value = String(unitName || "").trim();
+  const raw = String(unitValue || "").trim();
+  if (!raw) return;
+  const preferred = (() => {
+    if ([...sel.options].some((o) => o.value === raw)) return raw;
+    const rec = resolveSelectedUnitRecord(raw);
+    if (!rec) return raw;
+    const nome = getRegisteredUnitName(rec);
+    const tipo = unitTipoOf(rec);
+    const encoded = unitSelectValue(nome, tipo);
+    if ([...sel.options].some((o) => o.value === encoded)) return encoded;
+    if ([...sel.options].some((o) => o.value === nome)) return nome;
+    return raw;
+  })();
+  sel.value = preferred;
+  if (!sel.value) {
+    const idx = [...sel.options].findIndex((o) => o.value === preferred);
+    if (idx >= 0) sel.selectedIndex = idx;
+  }
   sel.dispatchEvent(new Event("change", { bubbles: true }));
+  sincronizarRotuloUnidade();
   try { ck(); } catch (_) {}
-  try { refreshUnitAssistUI(); } catch (_) {}
+  try { refreshUnitDetectUI(); } catch (_) {}
 }
 
 async function saveDetectedAlias() {
