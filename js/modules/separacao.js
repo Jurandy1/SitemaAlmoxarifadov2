@@ -3085,7 +3085,7 @@ function renderPS(){
   const offset=(pg.page-1)*PAGE_SIZE;
   const canCancel = getUserRole() === 'admin';
   let h='<div class="tbl-wrap"><table class="qt"><thead><tr><th>#</th><th>Unidade</th><th>Tipos</th><th>Requisitado por</th><th>Data</th><th>Itens</th><th>Ação</th></tr></thead><tbody>';
-  pg.items.forEach((r,i)=>{const ni=Object.keys(r.items).length;const pos=offset+i;h+=`<tr class="${pos===0?'first-row':''}"><td style="text-align:center;font-weight:800;color:${pos===0?'var(--accent)':'#94a3b8'}">${pos+1}º</td><td style="font-weight:700">${esc(displayUnit(r.unidade))}</td><td>${tiposPills(r.tipos)}</td><td style="font-size:11px;color:#475569">${esc(r.resp||'')}</td><td style="font-size:11px">${fdt(r.dt)}</td><td><span class="pill pr">${ni} itens</span></td><td style="display:flex;gap:6px">${actBtn(`pegarParaSeparar(${jsArg(r.id)})`, 'hand', 'Pegar', 'btn btn-p btn-sm')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
+  pg.items.forEach((r,i)=>{const ni=Object.keys(r.items).length;const pos=offset+i;h+=`<tr class="${pos===0?'first-row':''}"><td style="text-align:center;font-weight:800;color:${pos===0?'var(--accent)':'#94a3b8'}">${pos+1}º</td><td style="font-weight:700">${esc(displayUnit(r.unidade,r.tipoUnidade))}</td><td>${tiposPills(r.tipos)}</td><td style="font-size:11px;color:#475569">${esc(r.resp||'')}</td><td style="font-size:11px">${fdt(r.dt)}</td><td><span class="pill pr">${ni} itens</span></td><td style="display:flex;gap:6px">${actBtn(`pegarParaSeparar(${jsArg(r.id)})`, 'hand', 'Pegar', 'btn btn-p btn-sm')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
   h+='</tbody></table></div>';
   h+=paginationHTML('ps', pg.page, pg.total, pg.count);
   el.innerHTML=h;
@@ -3101,7 +3101,7 @@ function renderES(){
   const pg=paginate(all, PAGE_STATE.es);
   const canCancel = getUserRole() === 'admin';
   let h='<div class="tbl-wrap"><table class="qt"><thead><tr><th>Unidade</th><th>Tipos</th><th>Separador</th><th>Resumo</th><th>Ações</th></tr></thead><tbody>';
-  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px">${actBtn(`abrirFicha(${jsArg(r.id)})`, 'pencil', 'Editar', 'btn btn-p btn-sm')}${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Imprimir')}${actBtn(`marcarProntoLista(${jsArg(r.id)}, event)`, 'check-circle', '', 'btn btn-g btn-sm', 'Marcar Pronto')}${actBtn(`devolverParaSeparar(${jsArg(r.id)})`, 'undo-2', 'Devolver', 'btn btn-s btn-sm', 'Devolver para Para Separar')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
+  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade,r.tipoUnidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px">${actBtn(`abrirFicha(${jsArg(r.id)})`, 'pencil', 'Editar', 'btn btn-p btn-sm')}${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Imprimir')}${actBtn(`marcarProntoLista(${jsArg(r.id)}, event)`, 'check-circle', '', 'btn btn-g btn-sm', 'Marcar Pronto')}${actBtn(`devolverParaSeparar(${jsArg(r.id)})`, 'undo-2', 'Devolver', 'btn btn-s btn-sm', 'Devolver para Para Separar')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
   h+='</tbody></table></div>';
   h+=paginationHTML('es', pg.page, pg.total, pg.count);
   el.innerHTML=h;
@@ -3117,7 +3117,7 @@ function renderPE(){
   const pg=paginate(all, PAGE_STATE.pe);
   const canCancel = getUserRole() === 'admin';
   let h='<div class="tbl-wrap"><table class="qt"><thead><tr><th>Unidade</th><th>Tipos</th><th>Separador</th><th>Resumo</th><th>Ação</th></tr></thead><tbody>';
-  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px">${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Imprimir')}${actBtn(`entregarReq(${jsArg(r.id)})`, 'truck', 'Entregar', 'btn btn-r btn-sm')}${actBtn(`voltarSeparacao(${jsArg(r.id)})`, 'undo-2', '', 'btn btn-s btn-sm', 'Voltar p/ Separação')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
+  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade,r.tipoUnidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px">${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Imprimir')}${actBtn(`entregarReq(${jsArg(r.id)})`, 'truck', 'Entregar', 'btn btn-r btn-sm')}${actBtn(`voltarSeparacao(${jsArg(r.id)})`, 'undo-2', '', 'btn btn-s btn-sm', 'Voltar p/ Separação')}${canCancel?actBtn(`cancelarReq(${jsArg(r.id)})`, 'trash-2', 'Excluir', 'btn btn-s btn-sm', 'Excluir pedido', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
   h+='</tbody></table></div>';
   h+=paginationHTML('pe', pg.page, pg.total, pg.count);
   el.innerHTML=h;
@@ -3134,7 +3134,7 @@ function renderHI(){
   const pg=paginate(all, PAGE_STATE.hi);
   const isAdmin = getUserRole() === 'admin';
   let h='<div class="tbl-wrap"><table class="qt"><thead><tr><th>Unidade</th><th>Tipos</th><th>Separador</th><th>Retirado por</th><th>Data</th><th>Resumo</th><th></th></tr></thead><tbody>';
-  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${esc(r.retiradoPor)}</td><td style="font-size:11px">${fdt(r.dtEntrega||r.dt)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px;justify-content:flex-end">${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Reimprimir')}${isAdmin?actBtn(`excluirHistoricoReq(${jsArg(r.id)})`, 'trash-2', '', 'btn btn-s btn-sm', 'Excluir do Histórico', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
+  pg.items.forEach(r=>{const v=Object.values(r.items);h+=`<tr><td style="font-weight:700">${esc(displayUnit(r.unidade,r.tipoUnidade))}</td><td>${tiposPills(r.tipos)}</td><td>${esc(r.separador)}</td><td>${esc(r.retiradoPor)}</td><td style="font-size:11px">${fdt(r.dtEntrega||r.dt)}</td><td>${sumHTML(v)}</td><td style="display:flex;gap:6px;justify-content:flex-end">${actBtn(`printReq(${jsArg(r.id)})`, 'printer', '', 'btn btn-s btn-sm', 'Reimprimir')}${isAdmin?actBtn(`excluirHistoricoReq(${jsArg(r.id)})`, 'trash-2', '', 'btn btn-s btn-sm', 'Excluir do Histórico', 'color:var(--red);border-color:#fca5a5') : ''}</td></tr>`});
   h+='</tbody></table></div>';
   h+=paginationHTML('hi', pg.page, pg.total, pg.count);
   el.innerHTML=h;
@@ -3321,11 +3321,11 @@ function reverterSeAtual(r,versao,antes){
   desfazerEtapa(atual,antes);
 }
 
-function pegarParaSeparar(reqId){const f=reqId?REQS.find(r=>String(r.id)===String(reqId)&&r.status==='requisitado'):REQS.find(r=>r.status==='requisitado');if(!f)return;showModal('Nome do Separador','Quem vai separar?','',async nm=>{const antes=guardarEtapa(f);f.separador=nm;mudarEtapa(f,'separando');const versao=f.etapaVersao;if(!(await persistReq(f))){reverterSeAtual(f,versao,antes);return}printReq(f.id);toast(displayUnit(f.unidade)+' → Em Separação','green');goTab('es')})}
+function pegarParaSeparar(reqId){const f=reqId?REQS.find(r=>String(r.id)===String(reqId)&&r.status==='requisitado'):REQS.find(r=>r.status==='requisitado');if(!f)return;showModal('Nome do Separador','Quem vai separar?','',async nm=>{const antes=guardarEtapa(f);f.separador=nm;mudarEtapa(f,'separando');const versao=f.etapaVersao;if(!(await persistReq(f))){reverterSeAtual(f,versao,antes);return}printReq(f.id);toast(displayUnit(f.unidade,f.tipoUnidade)+' → Em Separação','green');goTab('es')})}
 
 function abrirFicha(id, readOnly = false){
   curId=id;const r=findReq(id);if(!r)return;
-  document.getElementById('fichaTitle').innerHTML=(readOnly ? lc('eye') + ' ' : lc('clipboard-list') + ' ') + esc(displayUnit(r.unidade)) + (r.separador ? ' — ' + esc(r.separador) : '');
+  document.getElementById('fichaTitle').innerHTML=(readOnly ? lc('eye') + ' ' : lc('clipboard-list') + ' ') + esc(displayUnit(r.unidade,r.tipoUnidade)) + (r.separador ? ' — ' + esc(r.separador) : '');
   
   // Hide actions if readOnly
   const actions = document.getElementById('fichaModalActions');
@@ -3397,7 +3397,7 @@ function buildFichaHTML(r,isPrint){
     +`<div style="font-size:${hdr.t4}px;font-weight:800">COORDENAÇÃO DE ADMINISTRAÇÃO E PATRIMÔNIO</div>`
     +`</div>`
     +`</div>`;
-  h+=`<div class="ficha-header"><div><h1>FICHA DE SEPARAÇÃO DE MATERIAIS</h1><div class="ficha-unit">${esc(displayUnit(r.unidade||d.unitName))}</div></div><div style="text-align:right;font-size:11px;color:#64748b">Pedido: <b>${pedido}</b><br>Entrega: <b>${entrega}</b>${perLbl?`<br><span style="font-size:10px;color:#64748b">${perLbl}</span>`:''}${reqId?`<br><span style="font-size:10px;color:#64748b">ID: <b>${reqId}</b></span>`:''}<br><span style="font-size:9px;color:#94a3b8">${esc(d.fileName||'')}</span></div></div>`;
+  h+=`<div class="ficha-header"><div><h1>FICHA DE SEPARAÇÃO DE MATERIAIS</h1><div class="ficha-unit">${esc(displayUnit(r.unidade||d.unitName,r.tipoUnidade))}</div></div><div style="text-align:right;font-size:11px;color:#64748b">Pedido: <b>${pedido}</b><br>Entrega: <b>${entrega}</b>${perLbl?`<br><span style="font-size:10px;color:#64748b">${perLbl}</span>`:''}${reqId?`<br><span style="font-size:10px;color:#64748b">ID: <b>${reqId}</b></span>`:''}<br><span style="font-size:9px;color:#94a3b8">${esc(d.fileName||'')}</span></div></div>`;
   const sep = esc(r.separador||'');
   const ent = esc(r.entreguePor||'');
   const ret = esc(r.retiradoPor||'');
@@ -3551,7 +3551,7 @@ async function marcarPronto(e){
   document.getElementById('fichaModal').classList.remove('open');
   goTab('pe');
   // Só avisa "Pronto!" depois que o banco confirmou; se falhar, o pedido volta para Em Separação
-  if(await persistReq(r)) toast(displayUnit(r.unidade)+' → Pronto!','green');
+  if(await persistReq(r)) toast(displayUnit(r.unidade,r.tipoUnidade)+' → Pronto!','green');
   else reverterSeAtual(r,versao,antes);
 }
 async function marcarProntoLista(id, e){
@@ -3561,18 +3561,18 @@ async function marcarProntoLista(id, e){
   if(!(await confirmar('Tem certeza que deseja marcar como Pronto?', { ok: 'Marcar Pronto' }))) return;
   const antes=guardarEtapa(r);
   mudarEtapa(r,'pronto');const versao=r.etapaVersao;r.dtPronto=new Date();renderAll();
-  if(await persistReq(r)) toast(displayUnit(r.unidade)+' → Pronto!','green');
+  if(await persistReq(r)) toast(displayUnit(r.unidade,r.tipoUnidade)+' → Pronto!','green');
   else reverterSeAtual(r,versao,antes);
 }
 // Em Separação → Para Separar (tira o separador; o pedido volta para a fila)
 async function devolverParaSeparar(id){
   const r=findReq(id);if(!r)return;
-  if(!(await confirmar('Devolver o pedido de '+displayUnit(r.unidade)+' para "Para Separar"? O separador será retirado.', { ok: 'Devolver' })))return;
+  if(!(await confirmar('Devolver o pedido de '+displayUnit(r.unidade,r.tipoUnidade)+' para "Para Separar"? O separador será retirado.', { ok: 'Devolver' })))return;
   const antes=guardarEtapa(r);
   r.separador=null;mudarEtapa(r,'requisitado');
   const versao=r.etapaVersao;
   goTab('ps');
-  if(await persistReq(r))toast(displayUnit(r.unidade)+' voltou para Para Separar','green');
+  if(await persistReq(r))toast(displayUnit(r.unidade,r.tipoUnidade)+' voltou para Para Separar','green');
   else reverterSeAtual(r,versao,antes);
 }
 window.devolverParaSeparar=devolverParaSeparar;
@@ -3580,7 +3580,7 @@ async function voltarSeparacao(id){
   const r=findReq(id);if(!r)return;
   const antes=guardarEtapa(r);
   mudarEtapa(r,'separando');const versao=r.etapaVersao;goTab('es');
-  if(await persistReq(r))toast(displayUnit(r.unidade)+' ↩️ Voltou para Separação','green');
+  if(await persistReq(r))toast(displayUnit(r.unidade,r.tipoUnidade)+' ↩️ Voltou para Separação','green');
   else reverterSeAtual(r,versao,antes);
 }
 
@@ -3637,8 +3637,8 @@ function entregarReq(id){
     
       const nItens = Object.values(r2.items).filter(i=>i.status==='atendido'||i.status==='parcial'||i.status==='excedido').length;
       const nZero = Object.values(r2.items).filter(i=>i.status==='sem_estoque'||i.status==='nao_atendido').length;
-      if (entryToSave) toast(displayUnit(r2.unidade)+' entregue para '+nm+' · '+nItens+' itens → banco | '+nZero+' sem atendimento','green');
-      else toast(displayUnit(r2.unidade)+' entregue, mas não entrou nos relatórios: unidade não cadastrada.','red');
+      if (entryToSave) toast(displayUnit(r2.unidade,r2.tipoUnidade)+' entregue para '+nm+' · '+nItens+' itens → banco | '+nZero+' sem atendimento','green');
+      else toast(displayUnit(r2.unidade,r2.tipoUnidade)+' entregue, mas não entrou nos relatórios: unidade não cadastrada.','red');
       
       // Abre a impressão do comprovante (via do almoxarifado) com as assinaturas prontas
       printReq(r2.id);
